@@ -16,6 +16,7 @@ import { useJourneyMapLayers } from '../../components/Journey/useJourneyMapLayer
 import { journeyOpenAtEntryId } from '../../components/Journey/journeyOpenAt'
 import { localIsoDate } from '../../utils/localDate'
 import { journeySocialRepo } from '../../repo/journeySocialRepo'
+import { useReaderTextSize } from '../../hooks/useReaderTextSize'
 
 type PublicJourneyRead = { token: string; revision: number } & (
   | { status: 'open'; data: Awaited<ReturnType<typeof journeyApi.getPublicJourney>> }
@@ -88,6 +89,8 @@ export function useJourneyPublic() {
   const [view, setView] = useState<'timeline' | 'gallery' | 'map'>('timeline')
   const [lightbox, setLightbox] = useState<{ photos: { id: string; src: string; thumbSrc?: string; caption?: string | null; mediaType?: string | null }[]; index: number } | null>(null)
   const [showLangPicker, setShowLangPicker] = useState(false)
+  // The reader's story text size (A− / A+), kept on this device.
+  const textSize = useReaderTextSize()
   const locale = useSettingsStore(s => s.settings.language) || 'en'
   const mapRef = useRef<JourneyMapHandle>(null)
   // The desktop feed, for the day picker to scroll (#2998).
@@ -230,6 +233,6 @@ export function useJourneyPublic() {
     timelineEntries, groupedEntries, sortedDates, displayDates, sidebarMapItems, allPhotos, stopNumberById, mapPhotos,
     mapLayers, entryTitleOf,
     newestFirst: effectiveNewestFirst, setNewestFirst, openAtEntryId,
-    desktopTwoColumn,
+    desktopTwoColumn, textSize,
   }
 }

@@ -1,13 +1,13 @@
 import { useEffect, useId, useState, useRef, type SyntheticEvent } from 'react'
 import { ListChecks, Tags, Briefcase, X, Plus, Image, Minus, Check, MapPin, Locate, Camera, Play, Loader2, NotebookPen, ImagePlus, CalendarClock, Smile, CloudSun, FilePen, Route } from 'lucide-react'
 import { isVideoFile } from '../../utils/videoPoster'
-import { type ResilientResult, type UploadProgress } from '../../utils/uploadQueue'
+import { type ResilientResult, type UploadCallbacks } from '../../utils/uploadQueue'
 import { useTranslation } from '../../i18n'
 import { addonsApi, memoriesApi } from '../../api/client'
 import type { JourneyEntry, JourneyPhoto, GalleryPhoto, JourneyTrip } from '../../store/journeyStore'
 import { MOOD_CONFIG, WEATHER_CONFIG } from '../../pages/journeyDetail/JourneyDetailPage.constants'
 import { photoUrl, posterlessVideo } from '../../pages/journeyDetail/JourneyDetailPage.helpers'
-import MarkdownToolbar from './MarkdownToolbar'
+import JourneyStoryEditor from './JourneyStoryEditor'
 import { DatePicker } from './JourneyDetailPageDatePicker'
 import CustomTimePicker from '../shared/CustomTimePicker'
 import ToggleSwitch from '../Settings/ToggleSwitch'
@@ -137,7 +137,7 @@ export function EntryEditor({ entry, journeyId, tripDates, galleryPhotos, trips,
   showWeather?: boolean
   onClose: () => void
   onSave: (data: Record<string, unknown>, existingEntryId?: number) => Promise<number>
-  onUploadPhotos: (entryId: number, files: File[], cbs?: { onProgress?: (p: UploadProgress) => void }) => Promise<ResilientResult<JourneyPhoto>>
+  onUploadPhotos: (entryId: number, files: File[], cbs?: UploadCallbacks<JourneyPhoto>) => Promise<ResilientResult<JourneyPhoto>>
   onAddProviderPhotos?: (entryId: number, group: PendingProviderGroup) => Promise<void>
   onDone: () => void
 }) {
@@ -149,7 +149,7 @@ export function EntryEditor({ entry, journeyId, tripDates, galleryPhotos, trips,
     locationQuery, locationResults, locationSearching, showLocationResults, setShowLocationResults, locating,
     mood, setMood, weather, setWeather, statsExcluded, setStatsExcluded, tripSuggestion, isDraft, setIsDraft,
     pros, setPros, cons, setCons, tags, setTags, tagInput, setTagInput, addTag, saving, uploadProgress, photos, photoOrder, canReorder,
-    pendingFiles, setPendingFiles, pendingPreviews: pendingUrls,
+    pendingFiles, setPendingFiles, pendingPreviews: pendingUrls, pendingStoryImages,
     queuedProviderPhotos, setPendingProviderGroups, queueProviderPhotos, showGalleryPick, setShowGalleryPick, isDirty,
     availableGalleryPhotos, providerAssetIds, contextLocation, offersStatsToggle, addVerdictRow, verdictRowRef,
     handleSave, handleFileChange, pickGalleryPhoto, removePhoto, searchLocation, pickLocation, handleUseCurrentLocation,
@@ -166,7 +166,6 @@ export function EntryEditor({ entry, journeyId, tripDates, galleryPhotos, trips,
   // away on a phone, which is the more common way in. This one only ever opens the
   // camera, so tablets and laptops get the same route the phone sheet already has.
   const cameraRef = useRef<HTMLInputElement>(null)
-  const storyRef = useRef<HTMLTextAreaElement>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const labelId = useId()
 
@@ -408,20 +407,7 @@ export function EntryEditor({ entry, journeyId, tripDates, galleryPhotos, trips,
               )}
             </div>
 
-            <div className="flex min-h-[220px] flex-1 flex-col overflow-hidden rounded-[10px] border border-edge bg-surface-input trek-field-focus">
-              <MarkdownToolbar textareaRef={storyRef} onUpdate={setStory} />
-              {/* Written like a long text: Ctrl/Cmd+Enter stays with the story instead of saving the entry. */}
-              <textarea
-                ref={storyRef}
-                data-keeps-ctrl-enter
-                value={story}
-                onChange={e => setStory(e.target.value)}
-                placeholder={t('journey.editor.writeStory')}
-                rows={6}
-                className="w-full flex-1 resize-none border-0 bg-transparent px-3 py-2.5 text-content outline-none placeholder:text-content-faint dark:bg-transparent"
-                style={{ ...fs(14, 'body'), minHeight: 144 }}
-              />
-            </div>
+            <JourneyStoryEditor value={story} onChange={setStory} photos={photos} pendingImages={pendingStoryImages} placeholder={t('journey.editor.writeStory')} />
           </div>
 
           <div className="flex min-w-0 flex-col gap-5">

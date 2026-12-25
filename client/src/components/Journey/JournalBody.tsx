@@ -1,13 +1,15 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkBreaks from 'remark-breaks'
+import '../../styles/journalStory.css'
 
 interface Props {
   text: string
   dark?: boolean
+  photoUrl?: (photoId: number, size: 'thumbnail' | 'original') => string
 }
 
-export default function JournalBody({ text, dark }: Props) {
+export default function JournalBody({ text, dark, photoUrl }: Props) {
   return (
     <div className="journal-body" style={{
       fontFamily: 'inherit',
@@ -19,9 +21,9 @@ export default function JournalBody({ text, dark }: Props) {
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkBreaks]}
         components={{
-          h1: ({ children }) => <p style={{ margin: '0 0 6px' }}><bdi>{children}</bdi></p>,
-          h2: ({ children }) => <p style={{ margin: '0 0 6px' }}><bdi>{children}</bdi></p>,
-          h3: ({ children }) => <p style={{ margin: '0 0 6px' }}><bdi>{children}</bdi></p>,
+          h1: ({ children }) => <h1><bdi>{children}</bdi></h1>,
+          h2: ({ children }) => <h2><bdi>{children}</bdi></h2>,
+          h3: ({ children }) => <h3><bdi>{children}</bdi></h3>,
           p: ({ children }) => <p style={{ margin: '0 0 6px' }}><bdi>{children}</bdi></p>,
           blockquote: ({ children }) => (
             <blockquote style={{
@@ -36,6 +38,11 @@ export default function JournalBody({ text, dark }: Props) {
               {children}
             </a>
           ),
+          img: ({ src, alt }) => {
+            const match = typeof src === 'string' ? src.match(/^\/api\/photos\/(\d+)\/(thumbnail|original)$/) : null
+            const resolvedSrc = match && photoUrl ? photoUrl(Number(match[1]), match[2] as 'thumbnail' | 'original') : src
+            return <img src={resolvedSrc} alt={alt || ''} loading="lazy" style={{ display: 'block', maxWidth: '100%', maxHeight: 640, height: 'auto', margin: '14px auto', borderRadius: 12, objectFit: 'contain' }} />
+          },
           ul: ({ children }) => <ul style={{ paddingInlineStart: 20, margin: '8px 0' }}>{children}</ul>,
           ol: ({ children }) => <ol style={{ paddingInlineStart: 20, margin: '8px 0' }}>{children}</ol>,
           li: ({ children }) => <li style={{ margin: '4px 0' }}>{children}</li>,

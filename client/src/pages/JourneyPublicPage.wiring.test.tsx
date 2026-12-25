@@ -99,6 +99,7 @@ function buildHook(over: Record<string, unknown> = {}): Record<string, unknown> 
     setNewestFirst: vi.fn(),
     allPhotos: [] as PublicGalleryPhoto[],
     desktopTwoColumn: true,
+    textSize: { scale: 1, canIncrease: true, canDecrease: true, increase: vi.fn(), decrease: vi.fn() },
     ...over,
   };
 }

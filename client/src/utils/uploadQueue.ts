@@ -13,6 +13,12 @@ export interface ResilientResult<T> {
   failed: File[]
 }
 
+/** What a caller of an upload hears back: overall progress, and each file once it is in. */
+export interface UploadCallbacks<T> {
+  onProgress?: (p: UploadProgress) => void
+  onUploaded?: (items: T[], file: File) => void
+}
+
 export interface UploadOpts {
   onUploadProgress: (e: AxiosProgressEvent) => void
   idempotencyKey: string
@@ -39,7 +45,7 @@ export async function uploadFilesResilient<T>(
     concurrency?: number
     retries?: number
     onProgress?: (p: UploadProgress) => void
-    onUploaded?: (items: T[]) => void
+    onUploaded?: (items: T[], file: File) => void
   },
 ): Promise<ResilientResult<T>> {
   const concurrency = cbs?.concurrency ?? 3
@@ -99,7 +105,7 @@ export async function uploadFilesResilient<T>(
 
       if (items !== null) {
         succeeded.push(...items)
-        cbs?.onUploaded?.(items)
+        cbs?.onUploaded?.(items, file)
         loadedMap.set(i, file.size)
         doneCount++
       } else {

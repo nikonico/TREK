@@ -12,7 +12,9 @@ import { getApiErrorMessage } from '../../types';
 import { normalizeJourneyPhotos } from '../../utils/convertHeic';
 import { localIsoDate } from '../../utils/localDate';
 import { PlacesSession } from '../../utils/placesSession';
-import type { ResilientResult, UploadProgress } from '../../utils/uploadQueue';
+import { hasLocalStoryImages, replaceStoryPreviews, resolveStoryImages } from '../../utils/storyImages';
+import type { ResilientResult, UploadCallbacks } from '../../utils/uploadQueue';
+import { isVideoFile } from '../../utils/videoPoster';
 import { parseCoordinatePair } from '../Planner/PlaceFormModal.helpers';
 import { useToast } from '../shared/Toast';
 import type { ProviderPhotoGroup } from './JourneyDetailPageProviderPicker';
@@ -41,7 +43,7 @@ export interface JourneyEntryFormOptions {
   onUploadPhotos: (
     entryId: number,
     files: File[],
-    cbs?: { onProgress?: (p: UploadProgress) => void }
+    cbs?: UploadCallbacks<JourneyPhoto>
   ) => Promise<ResilientResult<JourneyPhoto>>;
   onAddProviderPhotos?: (entryId: number, group: PendingProviderGroup) => Promise<void>;
   onDone: () => void;
@@ -151,12 +153,39 @@ export function useJourneyEntryForm({
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   // Minting the preview URL inline in the markup would hand out a fresh blob on
   // every keystroke in the story field and never give one back.
-  const pendingPreviews = useMemo(() => pendingFiles.map((f) => URL.createObjectURL(f)), [pendingFiles]);
+  // One URL per file for as long as it is queued, not per list: the story can embed
+  // a preview, and queueing another file must not revoke the one already in the text.
+  const [previewCache] = useState(() => new Map<File, string>());
+  const pendingPreviews = useMemo(
+    () =>
+      pendingFiles.map((f) => {
+        const known = previewCache.get(f);
+        if (known) return known;
+        const url = URL.createObjectURL(f);
+        previewCache.set(f, url);
+        return url;
+      }),
+    [pendingFiles, previewCache]
+  );
+  // The queued stills the story can already show, by their preview URL.
+  const pendingStoryImages = useMemo(
+    () => pendingPreviews.filter((_, i) => !isVideoFile(pendingFiles[i])),
+    [pendingPreviews, pendingFiles]
+  );
+  useEffect(() => {
+    const queued = new Set(pendingFiles);
+    for (const [file, url] of previewCache) {
+      if (queued.has(file)) continue;
+      URL.revokeObjectURL(url);
+      previewCache.delete(file);
+    }
+  }, [pendingFiles, previewCache]);
   useEffect(
     () => () => {
-      pendingPreviews.forEach((url) => URL.revokeObjectURL(url));
+      previewCache.forEach((url) => URL.revokeObjectURL(url));
+      previewCache.clear();
     },
-    [pendingPreviews]
+    [previewCache]
   );
   const [pendingLinkIds, setPendingLinkIds] = useState<number[]>([]);
   const [pendingProviderGroups, setPendingProviderGroups] = useState<PendingProviderGroup[]>([]);
@@ -353,38 +382,52 @@ export function useJourneyEntryForm({
     setSaving(true);
     // A pair saved before typing paused is still the place the field shows.
     const typed = typedPoint(locationQuery);
+    // Images placed from photos still queued point at a local preview until those
+    // files are uploaded, so the first save stores the story without them.
+    const withPreviews = hasLocalStoryImages(story);
+    const storedStory = withPreviews ? resolveStoryImages(story, new Map()) : story;
     try {
-      const entryId = await onSave(
-        {
-          title: title || null,
-          story: story || null,
-          entry_date: entryDate,
-          entry_time: entryTime || null,
-          location_name: typed ? `${typed.lat}, ${typed.lng}` : locationName || null,
-          location_lat: typed ? typed.lat : locationLat,
-          location_lng: typed ? typed.lng : locationLng,
-          stats_excluded: offersStatsToggle ? statsExcluded : undefined,
-          is_draft: isDraft,
-          mood: mood || null,
-          weather: weather || null,
-          ...(withTags ? { tags: tags.filter((tag) => tag.trim()) } : {}),
-          pros_cons: { pros: pros.filter((p) => p.trim()), cons: cons.filter((c) => c.trim()) },
-          // An explicit Save is the user saying this suggestion is now their entry;
-          // it does not need a story to earn that (#2008).
-          type: entry.type === 'skeleton' ? 'entry' : undefined,
-        },
-        persistedEntryIdRef.current ?? undefined
-      );
+      const payload = {
+        title: title || null,
+        story: storedStory || null,
+        entry_date: entryDate,
+        entry_time: entryTime || null,
+        location_name: typed ? `${typed.lat}, ${typed.lng}` : locationName || null,
+        location_lat: typed ? typed.lat : locationLat,
+        location_lng: typed ? typed.lng : locationLng,
+        stats_excluded: offersStatsToggle ? statsExcluded : undefined,
+        is_draft: isDraft,
+        mood: mood || null,
+        weather: weather || null,
+        ...(withTags ? { tags: tags.filter((tag) => tag.trim()) } : {}),
+        pros_cons: { pros: pros.filter((p) => p.trim()), cons: cons.filter((c) => c.trim()) },
+        // An explicit Save is the user saying this suggestion is now their entry;
+        // it does not need a story to earn that (#2008).
+        type: entry.type === 'skeleton' ? ('entry' as const) : undefined,
+      };
+      const entryId = await onSave(payload, persistedEntryIdRef.current ?? undefined);
       if (entryId > 0) persistedEntryIdRef.current = entryId;
       // Upload the queued files once the entry exists.
       if (pendingFiles.length > 0 && entryId) {
         const toUpload = pendingFiles;
         setUploadProgress({ done: 0, total: toUpload.length });
         try {
+          // Which preview became which photo, to point the story's images at them.
+          const previewOf = new Map(toUpload.map((file, i) => [file, pendingPreviews[i]]));
+          const uploadedPhotos = new Map<string, number>();
           const { failed } = await onUploadPhotos(entryId, toUpload, {
             onProgress: (p) => setUploadProgress({ done: p.done, total: p.total }),
+            onUploaded: (items, file) => {
+              const preview = previewOf.get(file);
+              if (preview && items[0]) uploadedPhotos.set(preview, items[0].photo_id);
+            },
           });
           setPendingFiles(failed);
+          if (withPreviews && uploadedPhotos.size > 0) {
+            const finalStory = resolveStoryImages(story, uploadedPhotos);
+            await onSave({ ...payload, story: finalStory || null }, entryId);
+            setStory(replaceStoryPreviews(story, uploadedPhotos));
+          }
           if (failed.length > 0) {
             toast.error(
               t('journey.editor.uploadPartialFailed', { failed: String(failed.length), total: String(toUpload.length) })
@@ -688,6 +731,7 @@ export function useJourneyEntryForm({
     pendingFiles,
     setPendingFiles,
     pendingPreviews,
+    pendingStoryImages,
     pendingProviderGroups,
     setPendingProviderGroups,
     queueProviderPhotos,

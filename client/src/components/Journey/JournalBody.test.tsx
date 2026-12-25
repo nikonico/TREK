@@ -27,9 +27,9 @@ describe('JournalBody', () => {
 
   it('FE-COMP-JOURNALBODY-004: renders headings with proper elements', () => {
     const { container } = render(<JournalBody text="## Section Title" />);
-    const p = container.querySelector('p');
-    expect(p).toBeInTheDocument();
-    expect(p!.textContent).toBe('Section Title');
+    const heading = container.querySelector('h2');
+    expect(heading).toBeInTheDocument();
+    expect(heading!.textContent).toBe('Section Title');
   });
 
   it('FE-COMP-JOURNALBODY-005: handles empty text without crashing', () => {
@@ -73,13 +73,13 @@ describe('JournalBody', () => {
     expect(pres[0].querySelector('code')!.textContent).toContain('const a = 1');
   });
 
-  it('FE-COMP-JOURNALBODY-011: renders h1 and h3 as plain paragraphs', () => {
+  it('FE-COMP-JOURNALBODY-011: renders h1 and h3 as headings, each in its own direction', () => {
     const { container } = render(<JournalBody text={'# Big\n\n### Small'} />);
-    expect(container.querySelector('h1')).not.toBeInTheDocument();
-    expect(container.querySelector('h3')).not.toBeInTheDocument();
-    // Each paragraph's text sits in an isolate (<bdi>) so it keeps its own direction.
-    expect(screen.getByText('Big').parentElement?.tagName).toBe('P');
-    expect(screen.getByText('Small').parentElement?.tagName).toBe('P');
+    expect(container.querySelector('h1')!.textContent).toBe('Big');
+    expect(container.querySelector('h3')!.textContent).toBe('Small');
+    // The heading text sits in an isolate (<bdi>) so it keeps its own direction.
+    expect(screen.getByText('Big').tagName).toBe('BDI');
+    expect(screen.getByText('Small').parentElement?.tagName).toBe('H3');
   });
 
   it('FE-COMP-JOURNALBODY-012: keeps a setext underline as text instead of a heading', () => {

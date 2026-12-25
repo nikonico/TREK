@@ -1,4 +1,4 @@
-// FE-JRN-ENTRYFORM-001 to FE-JRN-ENTRYFORM-029: the journey entry form logic behind both
+// FE-JRN-ENTRYFORM-001 to FE-JRN-ENTRYFORM-032: the journey entry form logic behind both
 // the desktop editor dialog and the phone entry sheet.
 import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { journeyApi, mapsApi, weatherApi } from '../../api/client';
 import { getCurrentPositionOnce } from '../../hooks/useGeolocation';
 import type { GalleryPhoto, JourneyEntry, JourneyPhoto } from '../../store/journeyStore';
+import type { UploadCallbacks } from '../../utils/uploadQueue';
 import { useJourneyEntryForm, type JourneyEntryFormOptions } from './useJourneyEntryForm';
 
 vi.mock('../../i18n', () => ({
@@ -624,5 +625,59 @@ describe('useJourneyEntryForm', () => {
       expect.objectContaining({ location_name: '48.8584, 2.2945', location_lat: 48.8584, location_lng: 2.2945 }),
       4
     );
+  });
+
+  it('FE-JRN-ENTRYFORM-030: a queued photo placed in the story points at its upload once saved', async () => {
+    const a = new File(['a'], 'a.jpg', { type: 'image/jpeg' });
+    const b = new File(['b'], 'b.jpg', { type: 'image/jpeg' });
+    let n = 0;
+    URL.createObjectURL = vi.fn(() => `blob:http://localhost/${++n}`);
+    const onSave = vi.fn().mockResolvedValue(4);
+    const onUploadPhotos = vi.fn(async (_id: number, files: File[], cbs?: UploadCallbacks<JourneyPhoto>) => {
+      cbs?.onUploaded?.([photo(70)], files[0]);
+      return { succeeded: [photo(70)], failed: [files[1]] };
+    });
+    const { result } = setup({
+      onSave,
+      onUploadPhotos: onUploadPhotos as unknown as JourneyEntryFormOptions['onUploadPhotos'],
+    });
+    await act(() =>
+      result.current.handleFileChange({ target: { files: [a, b] } } as unknown as React.ChangeEvent<HTMLInputElement>)
+    );
+    const [first, second] = result.current.pendingStoryImages;
+    // Queueing more must not change the URL a placed image already uses.
+    expect(result.current.pendingPreviews).toEqual([first, second]);
+    act(() => result.current.setStory(`Hi\n\n![](${first})\n\n![](${second})`));
+    await act(() => result.current.handleSave());
+
+    expect(onSave.mock.calls[0][0].story).toBe('Hi\n\n');
+    expect(onSave.mock.calls[1]).toEqual([
+      expect.objectContaining({ story: 'Hi\n\n![](/api/photos/70/original)\n\n' }),
+      4,
+    ]);
+    // The failed one stays queued, and its preview stays in the story for the next save.
+    expect(result.current.pendingFiles).toEqual([b]);
+    expect(result.current.story).toBe(`Hi\n\n![](/api/photos/70/original)\n\n![](${second})`);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(first);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalledWith(second);
+  });
+
+  it('FE-JRN-ENTRYFORM-031: a story without queued photos is saved once', async () => {
+    const onSave = vi.fn().mockResolvedValue(4);
+    const { result } = setup({ onSave });
+    act(() => result.current.setStory('![](/api/photos/3/original)'));
+    await act(() => result.current.handleSave());
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].story).toBe('![](/api/photos/3/original)');
+  });
+
+  it('FE-JRN-ENTRYFORM-032: a queued clip is not offered to the story', async () => {
+    const clip = new File(['v'], 'a.mp4', { type: 'video/mp4' });
+    const { result } = setup();
+    await act(() =>
+      result.current.handleFileChange({ target: { files: [clip] } } as unknown as React.ChangeEvent<HTMLInputElement>)
+    );
+    expect(result.current.pendingFiles).toHaveLength(1);
+    expect(result.current.pendingStoryImages).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { journeyApi } from '../api/client'
 import type { ProviderPhotosAdded } from '../api/providerPhotoBatches'
-import { uploadFilesResilient, type ResilientResult, type UploadProgress } from '../utils/uploadQueue'
+import { uploadFilesResilient, type ResilientResult, type UploadCallbacks, type UploadProgress } from '../utils/uploadQueue'
 import { captureFields } from '../utils/photoCapture'
 import { captureVideoPoster, isVideoFile } from '../utils/videoPoster'
 
@@ -206,7 +206,7 @@ interface JourneyState {
   deleteEntry: (entryId: number) => Promise<void>
   reorderEntries: (journeyId: number, orderedIds: number[]) => Promise<void>
 
-  uploadPhotos: (entryId: number, files: File[], cbs?: { onProgress?: (p: UploadProgress) => void }) => Promise<ResilientResult<JourneyPhoto>>
+  uploadPhotos: (entryId: number, files: File[], cbs?: UploadCallbacks<JourneyPhoto>) => Promise<ResilientResult<JourneyPhoto>>
   uploadGalleryPhotos: (journeyId: number, files: File[], cbs?: { onProgress?: (p: UploadProgress) => void }) => Promise<ResilientResult<GalleryPhoto>>
   /**
    * Photos from a connected provider (Immich, Synology Photos) onto one entry,
@@ -401,7 +401,7 @@ export const useJourneyStore = create<JourneyState>((set, get) => ({
         })
         return photos
       },
-      { onProgress: cbs?.onProgress },
+      { onProgress: cbs?.onProgress, onUploaded: cbs?.onUploaded },
     )
   },
 

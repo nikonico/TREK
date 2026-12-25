@@ -31,16 +31,18 @@ describe('uploadFilesResilient', () => {
     expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
   })
 
-  it('FE-W4UPQ-003: streams onUploaded per file as it lands', async () => {
+  it('FE-W4UPQ-003: streams onUploaded per file as it lands, with the file it came from', async () => {
     const onUploaded = vi.fn()
+    const a = file('a.txt')
+    const b = file('b.txt')
     await uploadFilesResilient(
-      [file('a.txt'), file('b.txt')],
+      [a, b],
       async (f: File) => [f.name],
       { concurrency: 1, onUploaded },
     )
 
-    expect(onUploaded).toHaveBeenNthCalledWith(1, ['a.txt'])
-    expect(onUploaded).toHaveBeenNthCalledWith(2, ['b.txt'])
+    expect(onUploaded).toHaveBeenNthCalledWith(1, ['a.txt'], a)
+    expect(onUploaded).toHaveBeenNthCalledWith(2, ['b.txt'], b)
   })
 
   it('FE-W4UPQ-004: reports byte progress from onUploadProgress and finishes at 100%', async () => {

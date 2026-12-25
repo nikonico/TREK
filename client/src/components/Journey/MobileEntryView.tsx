@@ -69,9 +69,13 @@ interface Props {
   onPhotoClick: (photos: JourneyPhoto[], index: number) => void
   /** The comment thread under the entry (#1702), drawn by the screen that opened it. */
   comments?: ReactNode
+  /** The reader's story text size, as a multiple of the default (public share). */
+  storyScale?: number
+  /** Controls drawn above the story, such as the reader's text size buttons. */
+  storyTools?: ReactNode
 }
 
-export default function MobileEntryView({ entry, readOnly, publicPhotoUrl, onClose, onEdit, onDelete, onPhotoClick, comments }: Props) {
+export default function MobileEntryView({ entry, readOnly, publicPhotoUrl, onClose, onEdit, onDelete, onPhotoClick, comments, storyScale, storyTools }: Props) {
   const { t, locale } = useTranslation()
   const photos = entry.photos || []
   const mood = entry.mood ? MOOD_CONFIG[entry.mood] : null
@@ -242,9 +246,10 @@ export default function MobileEntryView({ entry, readOnly, publicPhotoUrl, onClo
           )}
 
           {/* Story */}
+          {entry.story && storyTools && <div className="mb-2 flex justify-end">{storyTools}</div>}
           {entry.story && (
-            <div className="text-[14px] leading-relaxed text-zinc-700 dark:text-zinc-300 mb-5">
-              <JournalBody text={entry.story} />
+            <div className="text-[14px] leading-relaxed text-zinc-700 dark:text-zinc-300 mb-5"><div style={storyScale ? { fontSize: `${storyScale}em` } : undefined}>
+              <JournalBody text={entry.story} photoUrl={publicPhotoUrl} /></div>
             </div>
           )}
 

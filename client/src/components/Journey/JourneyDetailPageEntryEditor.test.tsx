@@ -14,6 +14,14 @@ import type { GalleryPhoto, JourneyEntry, JourneyPhoto, JourneyTrip } from '../.
 import type { ResilientResult, UploadProgress } from '../../utils/uploadQueue'
 import { EntryEditor } from './JourneyDetailPageEntryEditor'
 
+// The rich story editor (Tiptap) is covered by its own suite; here it only has to
+// hand the story back and forth, so a plain textarea stands in for it.
+vi.mock('./JourneyStoryEditor', () => ({
+  default: ({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) => (
+    <textarea value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} />
+  ),
+}))
+
 type ToastKind = 'success' | 'error' | 'warning' | 'info'
 
 const toastSpy = vi.fn((_message: string, _type?: ToastKind, _duration?: number) => 0)

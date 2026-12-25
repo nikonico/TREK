@@ -8,11 +8,10 @@ import MToggle from '../../components/MToggle'
 import { SHEET_PRIMARY, SHEET_SECONDARY } from '../trip/sheets/MTripSheetUi'
 import { AMOUNT_FIELD_CLS, FIELD_AREA_CLS, FIELD_CLS, FORM_LABEL_CLS, FormSheetBody, FormSheetFooter, FormSheetHeader, FormSheetSection, SELECT_FIELD_CLS, SheetDateField } from '../trip/sheets/PlSheetChrome'
 import { formOptionClass } from '../trip/sheets/formOptionClass'
-import { useAutoGrow } from '../../../hooks/useAutoGrow'
 import { useTranslation } from '../../../i18n'
 import CustomTimePicker from '../../../components/shared/CustomTimePicker'
 import { isVideoFile } from '../../../utils/videoPoster'
-import type { ResilientResult, UploadProgress } from '../../../utils/uploadQueue'
+import type { ResilientResult, UploadCallbacks } from '../../../utils/uploadQueue'
 import type { JourneyEntry, JourneyPhoto, GalleryPhoto, JourneyTrip } from '../../../store/journeyStore'
 import { photoUrl, posterlessVideo } from '../../../pages/journeyDetail/JourneyDetailPage.helpers'
 import { ProviderPicker, type EntryPhotoPickerFrameProps } from '../../../components/Journey/JourneyDetailPageProviderPicker'
@@ -20,6 +19,7 @@ import { MOBILE_MOODS, MOBILE_WEATHERS } from './mobileJourneyMeta'
 import MJourneyEntryRead from './MJourneyEntryRead'
 import MJourneyVerdict from './MJourneyVerdict'
 import { useJourneyEntryForm, type PendingProviderGroup } from '../../../components/Journey/useJourneyEntryForm'
+import JourneyStoryEditor from '../../../components/Journey/JourneyStoryEditor'
 
 const NO_PROVIDERS: { id: string; name: string }[] = []
 const INPUT_ACTION = `${SELECT_FIELD_CLS} min-w-0 justify-center gap-1.5 py-2 text-center leading-tight disabled:opacity-40`
@@ -92,7 +92,7 @@ interface MJourneyEntrySheetProps {
   onDismiss?: () => void
   onClose: () => void
   onSave: (data: Record<string, unknown>, existingEntryId?: number) => Promise<number>
-  onUploadPhotos: (entryId: number, files: File[], cbs?: { onProgress?: (p: UploadProgress) => void }) => Promise<ResilientResult<JourneyPhoto>>
+  onUploadPhotos: (entryId: number, files: File[], cbs?: UploadCallbacks<JourneyPhoto>) => Promise<ResilientResult<JourneyPhoto>>
   onAddProviderPhotos?: (entryId: number, group: PendingProviderGroup) => Promise<void>
   onDelete?: () => void
   onDone: () => void
@@ -125,7 +125,7 @@ function MJourneyEntryEditor({
     locationName, locationLat, locationQuery, locationResults, showLocationResults, setShowLocationResults,
     locating, locationError, mood, setMood, weather, setWeather, statsExcluded, setStatsExcluded, tripSuggestion,
     isDraft, setIsDraft, pros, setPros, cons, setCons, tags, setTags, tagInput, setTagInput, saving, uploadProgress,
-    photos, photoOrder, canReorder, pendingFiles, setPendingFiles, pendingPreviews, setPendingProviderGroups, queueProviderPhotos,
+    photos, photoOrder, canReorder, pendingFiles, setPendingFiles, pendingPreviews, pendingStoryImages, setPendingProviderGroups, queueProviderPhotos,
     showGalleryPick, setShowGalleryPick, isDirty, availableGalleryPhotos, queuedProviderPhotos, providerAssetIds,
     contextLocation, offersStatsToggle, addVerdictRow, verdictRowRef, addTag, handleSave, handleFileChange,
     pickGalleryPhoto, removePhoto, searchLocation, pickLocation, handleUseCurrentLocation,
@@ -144,8 +144,6 @@ function MJourneyEntryEditor({
   const fileRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   // The story grows with its lines instead of slicing the fourth one in half.
-  const storyRef = useRef<HTMLTextAreaElement>(null)
-  useAutoGrow(storyRef, story)
 
   const activeProvider = externalProvider || providers[0]?.id || null
   const providerExistingAssetIds = providerAssetIds(activeProvider)
@@ -281,12 +279,15 @@ function MJourneyEntryEditor({
               <input dir="auto" value={title} onChange={e => setTitle(e.target.value)}
                 placeholder={t('journey.editor.titlePlaceholder')} className={FIELD_CLS} />
             </label>
-            <label className="grid gap-1.5">
+            <div className="grid gap-1.5">
               <span className={FORM_LABEL_CLS}>{t('collab.notes.content')}</span>
-              <textarea ref={captureOnly ? undefined : storyRef} rows={captureOnly ? 2 : 3} dir="auto"
-                value={story} onChange={e => setStory(e.target.value)}
-                placeholder={t('journey.editor.writeStory')} className={FIELD_AREA_CLS} />
-            </label>
+              {captureOnly ? (
+                <textarea rows={2} dir="auto" value={story} onChange={e => setStory(e.target.value)}
+                  placeholder={t('journey.editor.writeStory')} className={FIELD_AREA_CLS} />
+              ) : (
+                <JourneyStoryEditor value={story} onChange={setStory} photos={photos} pendingImages={pendingStoryImages} placeholder={t('journey.editor.writeStory')} compact />
+              )}
+            </div>
           </div>
         </FormSheetSection>
 

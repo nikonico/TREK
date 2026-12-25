@@ -24,6 +24,7 @@ import JourneyDayJump from '../components/Journey/JourneyDayJump';
 import JournalBody from '../components/Journey/JournalBody';
 import JourneyLayeredMap from '../components/Journey/JourneyLayeredMap';
 import MobileEntryView from '../components/Journey/MobileEntryView';
+import ReaderTextSizeControls from '../components/Journey/ReaderTextSizeControls';
 import MobileMapTimeline from '../components/Journey/MobileMapTimeline';
 import PhotoLightbox from '../components/Journey/PhotoLightbox';
 import EmptyState from '../components/shared/EmptyState';
@@ -159,6 +160,7 @@ function JourneyPublicContent() {
     mapLayers,
     entryTitleOf,
     desktopTwoColumn,
+    textSize,
   } = useJourneyPublic();
 
   if (loading) return <SharedLoading />;
@@ -225,9 +227,10 @@ function JourneyPublicContent() {
       )}
       {/* The owner publishes a reading order; the reader may flip it. Only the order
           changes — the day colours and the stop numbers stay chronological. */}
-      {sortedDates.length > 1 && (
-        <div className="flex justify-end">
-          <button
+      {sortedDates.length > 0 && (
+        <div className="flex items-center justify-end gap-2">
+          <ReaderTextSizeControls size={textSize} />
+          {sortedDates.length > 1 && <button
             type="button"
             onClick={() => setNewestFirst(!newestFirst)}
             aria-pressed={newestFirst}
@@ -235,7 +238,7 @@ function JourneyPublicContent() {
           >
             <ArrowUpDown size={12} />
             {newestFirst ? t('memories.newest') : t('memories.oldest')}
-          </button>
+          </button>}
         </div>
       )}
       {displayDates.map((date) => {
@@ -500,8 +503,8 @@ function JourneyPublicContent() {
 
                       {/* Story */}
                       {entry.story && (
-                        <div className="text-[13px] leading-relaxed text-zinc-700 dark:text-zinc-300">
-                          <JournalBody text={entry.story} />
+                        <div className="text-[13px] leading-relaxed text-zinc-700 dark:text-zinc-300"><div style={{ fontSize: `${textSize.scale}em` }}>
+                          <JournalBody text={entry.story} photoUrl={(photoId, size) => photoUrl({ photo_id: photoId }, token!, size)} /></div>
                         </div>
                       )}
 
@@ -794,6 +797,8 @@ function JourneyPublicContent() {
         <MobileEntryView
           entry={viewingEntry as any}
           readOnly
+          storyScale={textSize.scale}
+          storyTools={<ReaderTextSizeControls size={textSize} />}
           publicPhotoUrl={(photoId, size = 'original') =>
             `/api/public/journey/${token}/photos/${photoId}/${size}`
           }
